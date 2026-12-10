@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 // WACompat4 - ios 5 APIs for the ios 4 build (WA_IOS4)
 // only added if missing. theming calls are no-ops on ios 4 (logged once)

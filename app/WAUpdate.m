@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import "WAUpdate.h"
 #import "WAClient.h"
@@ -34,7 +34,13 @@ static const NSTimeInterval kEvery = 6 * 3600;
 }
 
 - (void)checkActive:(BOOL)active {
+#ifdef WA_ENTOR
+	return; // internal test app, not in cydia
+#endif
 	if (![WAClient shared].configured) return; // still setting up
+#ifdef WA_IOS4
+	if (active && [self noteEnding]) return; // the update check runs next time
+#endif
 	NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
 	NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
 	if (now - [d doubleForKey:@"updChecked"] < kEvery || _loading) {
@@ -57,6 +63,28 @@ static const NSTimeInterval kEvery = 6 * 3600;
 		[self offer:latest active:active && [UIApplication sharedApplication].applicationState == UIApplicationStateActive];
 	}];
 }
+
+#ifdef WA_IOS4
+// plain http, safari there can't do today's tls
+static NSString *const kEnding = @"http://waclassic.com/ios-4-5";
+static const NSInteger kEndingTag = 45;
+NSString *const WAEndingText = @"The last update for iOS 4 and 5 comes in January 2027. WA Classic keeps working on this iPhone after that, but there won't be new features or fixes. Keep your bridge up to date.";
+
+// once: the ios 4/5 package gets its last update in january 2027
+- (BOOL)noteEnding {
+	NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+	if ([d boolForKey:@"endingNoted"] || _showing || [WACall shared].live || [WADiag shared].asking) return NO;
+	[d setBool:YES forKey:@"endingNoted"];
+	UIAlertView *alert = [[UIAlertView alloc] initWithTitle:WAL(@"Updates for iOS 4 and 5")
+		message:WAL(WAEndingText)
+		delegate:self cancelButtonTitle:WAL(@"OK") otherButtonTitles:WAL(@"Learn More"), nil];
+	alert.tag = kEndingTag;
+	_showing = YES;
+	[alert show];
+	WALog(@"update: ios 4/5 note shown");
+	return YES;
+}
+#endif
 
 // only what we need, nothing that could be a link
 - (NSDictionary *)parse:(NSData *)data {
@@ -99,6 +127,12 @@ static const NSTimeInterval kEvery = 6 * 3600;
 
 - (void)alertView:(UIAlertView *)alert clickedButtonAtIndex:(NSInteger)index {
 	_showing = NO;
+#ifdef WA_IOS4
+	if (alert.tag == kEndingTag) {
+		if (index != alert.cancelButtonIndex) [[UIApplication sharedApplication] openURL:[NSURL URLWithString:kEnding]];
+		return;
+	}
+#endif
 	if (!_offered) return;
 	if (index == alert.cancelButtonIndex) {
 		[[NSUserDefaults standardUserDefaults] setObject:_offered forKey:@"updLater"];

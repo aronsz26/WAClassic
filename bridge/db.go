@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see bridge/LICENSE and NOTICE.
 
 package main
 
@@ -381,11 +381,11 @@ func kindLabel(kind string) string {
 	case "contact":
 		return "Contact"
 	case "view-once-photo":
-		return "View-once photo · open on your main phone"
+		return "Photo, view once – only on your phone"
 	case "view-once-video":
-		return "View-once video · open on your main phone"
+		return "Video, view once – only on your phone"
 	case "view-once-media":
-		return "View-once media · open on your main phone"
+		return "Media, view once – only on your phone"
 	}
 	return "Message"
 }

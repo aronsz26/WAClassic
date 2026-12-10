@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import <QuartzCore/QuartzCore.h>
 #import <AVFoundation/AVFoundation.h>
@@ -451,10 +451,18 @@ static NSString *DayKey(long long ts) {
 	if (!_bar.image) _bar.backgroundColor = WAColor(0xDADFE6);
 
 	_attachButton = [UIButton buttonWithType:UIButtonTypeCustom];
-	_attachButton.frame = CGRectMake(4, 4, 32, 32);
-	[_attachButton setBackgroundImage:WAImg(@"ChatButtonNormal") forState:UIControlStateNormal];
-	[_attachButton setBackgroundImage:WAImg(@"ChatButtonPressed") forState:UIControlStateHighlighted];
-	[_attachButton setImage:[self attachGlyph] forState:UIControlStateNormal];
+	UIImage *fileButton = WAImg(@"FileButtonNormal");
+	if (fileButton) {
+		// 2.10's own round arrow button, 33 x 40 with the bar around it
+		_attachButton.frame = CGRectMake(2, (kBarHeight - fileButton.size.height) / 2, fileButton.size.width, fileButton.size.height);
+		[_attachButton setBackgroundImage:fileButton forState:UIControlStateNormal];
+		[_attachButton setBackgroundImage:WAImg(@"FileButtonPressed") forState:UIControlStateHighlighted];
+	} else {
+		_attachButton.frame = CGRectMake(4, 4, 32, 32);
+		[_attachButton setBackgroundImage:WAImg(@"ChatButtonNormal") forState:UIControlStateNormal];
+		[_attachButton setBackgroundImage:WAImg(@"ChatButtonPressed") forState:UIControlStateHighlighted];
+		[_attachButton setImage:[self attachGlyph] forState:UIControlStateNormal];
+	}
 	[_attachButton addTarget:self action:@selector(attachTapped) forControlEvents:UIControlEventTouchUpInside];
 	[_bar addSubview:_attachButton];
 
@@ -1410,12 +1418,87 @@ static NSString *DayKey(long long ts) {
 	_slideLabel.alpha = MAX(0.2, 1 + dx / 160);
 	if (dx < -120 && !_recordCancelled) {
 		_recordCancelled = YES;
-		[self finishRecording:NO];
+		[self trashRecording];
 	}
 }
 
+// slid away: the red mic drops into 2.10's bucket, lid shuts, bucket goes down
+- (void)trashRecording {
+	UIImage *body = WAImg(@"BucketBody"), *lid = WAImg(@"BucketLid");
+	if (!body || !lid) {
+		[self finishRecording:NO];
+		return;
+	}
+	[self stopRecorderKeepingView];
+	UIView *v = _recordView;
+	CGRect dot = _recordDot.frame;
+	CGFloat x = CGRectGetMidX(dot) - body.size.width / 2, top = kBarHeight - body.size.height - 2;
+	UIImageView *bucket = [[UIImageView alloc] initWithImage:body];
+	UIImageView *cover = [[UIImageView alloc] initWithImage:lid];
+	bucket.frame = CGRectMake(x, kBarHeight + 4, body.size.width, body.size.height);
+	// lid hinges on its left end
+	cover.layer.anchorPoint = CGPointMake(0, 1);
+	cover.frame = CGRectMake(x, kBarHeight + 4 - lid.size.height + 2, lid.size.width, lid.size.height);
+	[v insertSubview:bucket belowSubview:_recordDot];
+	[v insertSubview:cover aboveSubview:_recordDot];
+	_recordDot.alpha = 1;
+	[UIView animateWithDuration:0.15 animations:^{
+		self->_slideLabel.alpha = 0;
+		self->_recordTime.alpha = 0;
+		// mic jumps up out of the way
+		self->_recordDot.center = CGPointMake(CGRectGetMidX(dot), CGRectGetMidY(dot) - 14);
+	}];
+	[UIView animateWithDuration:0.2 delay:0.05 options:UIViewAnimationOptionCurveEaseOut animations:^{
+		bucket.frame = CGRectMake(x, top, body.size.width, body.size.height);
+		cover.center = CGPointMake(x, top + 2);
+	} completion:^(BOOL done) {
+		[UIView animateWithDuration:0.12 animations:^{
+			cover.transform = CGAffineTransformMakeRotation(-1.1);
+		}];
+		[UIView animateWithDuration:0.3 delay:0.05 options:UIViewAnimationOptionCurveEaseIn animations:^{
+			self->_recordDot.transform = CGAffineTransformMakeScale(0.35, 0.35);
+			self->_recordDot.center = CGPointMake(x + body.size.width / 2, top + body.size.height / 2);
+		} completion:^(BOOL done2) {
+			self->_recordDot.alpha = 0;
+			[UIView animateWithDuration:0.12 animations:^{
+				cover.transform = CGAffineTransformIdentity;
+			} completion:^(BOOL done3) {
+				[UIView animateWithDuration:0.22 delay:0.15 options:UIViewAnimationOptionCurveEaseIn animations:^{
+					CGRect b = bucket.frame;
+					b.origin.y = kBarHeight + 4;
+					bucket.frame = b;
+					cover.center = CGPointMake(x, kBarHeight + 6);
+				} completion:^(BOOL done4) {
+					[bucket removeFromSuperview];
+					[cover removeFromSuperview];
+					if (!self->_recorder) [self resetRecordView];
+				}];
+			}];
+		}];
+	}];
+}
+
+// recording over, nothing sent, the view stays for the animation
+- (void)stopRecorderKeepingView {
+	[_recordTimer invalidate];
+	_recordTimer = nil;
+	[_recorder stop];
+	_recorder = nil;
+	[[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback error:NULL];
+	[[NSFileManager defaultManager] removeItemAtPath:[self recordingPath] error:NULL];
+}
+
+- (void)resetRecordView {
+	_recordView.hidden = YES;
+	_recordDot.transform = CGAffineTransformIdentity;
+	_recordDot.frame = CGRectMake(10, 5, 18, 29);
+	_recordDot.alpha = 1;
+	_recordTime.alpha = 1;
+	_slideLabel.alpha = 1;
+}
+
 - (void)micUp:(UIButton *)button withEvent:(UIEvent *)event {
-	if (_recorder) [self finishRecording:!_recordCancelled];
+	if (_recorder && !_recordCancelled) [self finishRecording:YES];
 }
 
 - (void)micCancel {
@@ -1438,6 +1521,7 @@ static NSString *DayKey(long long ts) {
 			delegate:nil cancelButtonTitle:WAL(@"OK") otherButtonTitles:nil] show];
 		return;
 	}
+	[self resetRecordView];
 	_recordView.hidden = NO;
 	CGRect f = _slideLabel.frame;
 	f.origin.x = 90;

@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 // WAIOS4Runtime - ARC runtime functions for ios 4 (3gs)
 // built without -fobjc-arc, ios 4 build only. ios 4's libobjc has no objc_retain etc

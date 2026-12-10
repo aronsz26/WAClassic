@@ -4,9 +4,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=claude
-WorkingDirectory=/home/claude/wa4s
-ExecStart=/home/claude/wa4s/wa4s-bridge -listen 127.0.0.1:8098 -tls-listen :25568 -data /home/claude/wa4s/data2 -assets-auto
+User=wa
+WorkingDirectory=/home/wa/wa4s
+ExecStart=/home/wa/wa4s/wa4s-bridge -listen 127.0.0.1:8098 -tls-listen :25568 -data /home/wa/wa4s/data2 -assets-auto
 Restart=on-failure
 RestartSec=10
 NoNewPrivileges=true

@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see bridge/LICENSE and NOTICE.
 
 package main
 
@@ -22,6 +22,7 @@ type Bridge struct {
 	cli       *whatsmeow.Client
 	store     *Store
 	calls     *Calls
+	push      *pushState // classic push, see push.go
 	dataDir   string
 	admin     *Admin
 	assets    *AssetLooks // 2.10/2.18 assets

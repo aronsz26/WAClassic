@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import "WABackground.h"
 #import "WAUpdate.h"
@@ -7,6 +7,7 @@
 #import "WAUtil.h"
 #import "WACall.h"
 #import "WAPrefs.h"
+#import "WAPush.h"
 
 NSString *WANotificationText(NSDictionary *m) {
 	NSString *kind = m[@"kind"], *text = m[@"text"];
@@ -27,6 +28,8 @@ NSString *WANotificationText(NSDictionary *m) {
 	NSDate *_openedAt;
 	UIBackgroundTaskIdentifier _task, _retryTask;
 	BOOL _choosing, _retryPending;
+	BOOL _viaPush; // classic push carries the notifications, no socket of our own
+	BOOL _pushWake; // classic push woke us for a call: own socket until the call is over, notifications stay with classic push
 	NSUInteger _retries;
 }
 
@@ -38,7 +41,7 @@ NSString *WANotificationText(NSDictionary *m) {
 }
 
 - (void)serverChanged {
-	if (_running) [self reconnect];
+	if (_running && !_viaPush) [self reconnect];
 }
 
 - (void)start {
@@ -51,9 +54,44 @@ NSString *WANotificationText(NSDictionary *m) {
 			name:WAClientNetworkChangedNotification object:nil];
 	});
 	_running = YES;
+	[[WAPush shared] update];
+	_viaPush = [[WAPush shared] carriesNotifications];
+	if (_viaPush && [[WAPush shared] takeWake]) {
+		// incoming call: ring like with our own socket, then hand back
+		WALog(@"background: classic push woke us for a call, own socket until it's over");
+		[self count:@"push wake"];
+		_viaPush = NO;
+		_pushWake = YES;
+		[self handBackAfterCall];
+	} else if (_viaPush) {
+		WALog(@"background: classic push carries the notifications, no socket");
+		[self count:@"via push"];
+	}
 	UIApplication *app = [UIApplication sharedApplication];
-	// keepalive, at least every 10 min
+	// keepalive, at least every 10 min. with classic push it only checks that classic push is still connected
 	[app setKeepAliveTimeout:600 handler:^{
+		if (self->_viaPush) {
+			if (![[WAPush shared] carriesNotifications]) {
+				WALog(@"keep-alive: classic push lost, own socket again");
+				[self count:@"push lost"];
+				self->_viaPush = NO;
+				self->_retries = 0;
+				[self chooseAndReconnect];
+			}
+			[[WAUpdate shared] checkActive:NO];
+			[[WADiag shared] sendIfDue];
+			return;
+		}
+		// classic push came up meanwhile (first setup, daemon started late): hand over
+		if ([[WAPush shared] carriesNotifications]) {
+			WALog(@"keep-alive: classic push connected, closing our socket");
+			[self count:@"via push"];
+			self->_viaPush = YES;
+			[self endRetryTask];
+			[self close];
+			[self endTask];
+			return;
+		}
 		WALog(@"keep-alive (socket %@, %.0f s old)", self->_in ? @"open" : @"none", -[self->_openedAt timeIntervalSinceNow]);
 		if (!self->_in || !self->_sent || -[self->_openedAt timeIntervalSinceNow] > 540) {
 			// none = it broke and the 30 s retry didn't fix it, waiting = never got the request out
@@ -67,9 +105,32 @@ NSString *WANotificationText(NSDictionary *m) {
 	[self reconnect];
 }
 
+// after a call classic push woke us for: back to classic push once nothing rings any more.
+// usually the answer with "ended" does it (finishPushWake), the timer is for when that never comes
+- (void)handBackAfterCall {
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+		if (!self->_running || !self->_pushWake) return;
+		if ([WACall shared].live) [self handBackAfterCall];
+		else [self finishPushWake];
+	});
+}
+
+- (void)finishPushWake {
+	if (!_running || !_pushWake) return;
+	_pushWake = NO;
+	if (![[WAPush shared] carriesNotifications]) return; // keep our socket, keepalive hands over later
+	WALog(@"background: call over, back to classic push");
+	_viaPush = YES;
+	[self endRetryTask];
+	[self close];
+	[self endTask];
+}
+
 - (void)stop {
 	WALog(@"background: stop");
 	_running = NO;
+	_viaPush = NO;
+	_pushWake = NO;
 	[self endRetryTask];
 	[[UIApplication sharedApplication] clearKeepAliveTimeout];
 	[self close];
@@ -77,7 +138,7 @@ NSString *WANotificationText(NSDictionary *m) {
 
 // network changed, reconnect now instead of waiting for keepalive
 - (void)networkChanged {
-	if (!_running) return;
+	if (!_running || _viaPush) return; // classic push handles network changes itself
 	[self count:@"network changed"];
 	_retries = 0;
 	if (![WAClient shared].networkUp) {
@@ -135,7 +196,7 @@ NSString *WANotificationText(NSDictionary *m) {
 - (void)reconnect {
 	[self close];
 	WAClient *client = [WAClient shared];
-	if (!_running || !client.configured) return;
+	if (!_running || _viaPush || !client.configured) return;
 	NSURL *url = [NSURL URLWithString:client.serverURL];
 	if (!url.host) return;
 	BOOL tls = [url.scheme isEqualToString:@"https"];
@@ -264,7 +325,7 @@ NSString *WANotificationText(NSDictionary *m) {
 	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
 		self->_retryPending = NO;
 		// already back (keepalive, network change) or stopped. the task stays until connected or out of retries
-		if (self->_running && !self->_in) [self chooseAndReconnect];
+		if (self->_running && !self->_in && !self->_viaPush) [self chooseAndReconnect];
 		else [self endRetryTask];
 	});
 }
@@ -303,6 +364,11 @@ NSString *WANotificationText(NSDictionary *m) {
 	app.applicationIconBadgeNumber = unread;
 	if ([json[@"call"] isKindOfClass:[NSDictionary class]]) [[WACall shared] notifyRinging:json[@"call"]];
 
+	if (_pushWake) {
+		// classic push shows the messages, we're only here for the call
+		if (![WACall shared].live) dispatch_async(dispatch_get_main_queue(), ^{ [self finishPushWake]; });
+		return;
+	}
 	long long now = (long long)[[NSDate date] timeIntervalSince1970];
 	NSInteger shown = 0;
 	for (NSDictionary *m in json[@"messages"]) {

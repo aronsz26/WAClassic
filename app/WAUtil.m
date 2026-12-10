@@ -1,5 +1,6 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
+#import "WADirs.h"
 #import "WAUtil.h"
 
 // english format, template for the other languages
@@ -62,10 +63,15 @@ NSString *WAKindLabel(NSString *kind) {
 	static NSUInteger gen;
 	if (!labels || gen != WALanguageGeneration()) gen = WALanguageGeneration(), labels = @{@"image": WAL(@"Photo"), @"video": WAL(@"Video"), @"audio": WAL(@"Audio"), @"sticker": WAL(@"Sticker"),
 		@"document": WAL(@"Document"), @"location": WAL(@"Location"), @"contact": WAL(@"Contact"), @"call": WAL(@"Voice call"),
-		@"view-once-photo": WAL(@"View-once photo · open on your main phone"),
-		@"view-once-video": WAL(@"View-once video · open on your main phone"),
-		@"view-once-media": WAL(@"View-once media · open on your main phone")};
+		@"view-once-photo": WAL(@"Photo, view once – only on your phone"),
+		@"view-once-video": WAL(@"Video, view once – only on your phone"),
+		@"view-once-media": WAL(@"Media, view once – only on your phone")};
 	return labels[kind] ?: WAL(@"Message");
+}
+
+// the bridge can't open these, WhatsApp only shows them on the phone
+BOOL WAIsViewOnce(NSString *kind) {
+	return [@[@"view-once-photo", @"view-once-video", @"view-once-media"] containsObject:kind ?: @""];
 }
 
 NSString *WACallText(NSDictionary *m) {
@@ -75,7 +81,7 @@ NSString *WACallText(NSDictionary *m) {
 		NSInteger secs = [m[@"secs"] integerValue];
 		NSString *len = secs >= 3600 ? [NSString stringWithFormat:@"%ld:%02ld:%02ld", (long)(secs / 3600), (long)(secs / 60 % 60), (long)(secs % 60)]
 			: [NSString stringWithFormat:@"%ld:%02ld", (long)(secs / 60), (long)(secs % 60)];
-		return [NSString stringWithFormat:WAL(@"%@ voice call · %@"), mine ? WAL(@"Outgoing") : WAL(@"Incoming"), len];
+		return [NSString stringWithFormat:mine ? WAL(@"Outgoing voice call · %@") : WAL(@"Incoming voice call · %@"), len];
 	}
 	if ([outcome isEqualToString:@"missed"]) return WAL(@"Missed voice call");
 	if ([outcome isEqualToString:@"declined"]) return WAL(@"Declined voice call");
@@ -105,7 +111,7 @@ void WALog(NSString *format, ...) {
 		f = [[NSDateFormatter alloc] init];
 		f.dateFormat = @"HH:mm:ss";
 	}
-	NSString *path = @"/var/mobile/Library/WA4S/log.txt";
+	NSString *path = [WA_DATA_DIR stringByAppendingPathComponent:@"log.txt"];
 	NSString *line = [NSString stringWithFormat:@"%@ [%d] %@\n", [f stringFromDate:[NSDate date]],
 		(int)[UIApplication sharedApplication].applicationState, msg];
 	NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];

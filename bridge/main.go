@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see bridge/LICENSE and NOTICE.
 
 // wa4s-bridge links to whatsapp as a companion device and serves a small HTTP/JSON api
 // for the old iphone. The phone stays the main device.
@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/polymorfa/hypermeow"
+	"github.com/polymorfa/hypermeow/proto/waCompanionReg"
 	"github.com/polymorfa/hypermeow/proto/waE2E"
 	"github.com/polymorfa/hypermeow/store"
 	"github.com/polymorfa/hypermeow/store/sqlstore"
@@ -84,7 +85,9 @@ func main() {
 		log.Fatal(err)
 	}
 
-	store.SetOSInfo("WA Classic", [3]uint32{0, 1, 0}) // name in Linked Devices
+	// shows up as a plain "iPhone" in Linked Devices, nothing that stands out
+	store.SetOSInfo("iOS", [3]uint32{0, 1, 0})
+	store.DeviceProps.PlatformType = waCompanionReg.DeviceProps_IOS_PHONE.Enum()
 	store.DeviceProps.RequireFullSync = proto.Bool(false)
 
 	resetData(*dataDir)
@@ -214,6 +217,11 @@ func main() {
 	api("/api/debug/appstate", b.apiDebugAppState)
 	api("/api/diag", b.apiDiag)
 	api("/api/chunk", b.apiChunk)
+	// classic push: the hub checks the token itself, it takes the connection over (101 upgrade)
+	b.push = b.setupPush(*dataDir, token)
+	mux.Handle("/api/push", b.push.hub)
+	public.Handle("/api/push", b.push.hub)
+	api("/api/push/prefs", b.apiPushPrefs)
 
 	if *tlsListen != "" {
 		srv, fingerprint, err := tlsServer(*dataDir, *tlsListen, public)

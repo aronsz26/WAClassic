@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import "WAAssets.h"
 #import "WADiag.h"
@@ -439,19 +439,6 @@ static UIImage *Fallback(NSString *name) {
 			[slash addLineToPoint:CGPointMake(13.5, 14.5)];
 			slash.lineWidth = 1.4;
 			[slash stroke];
-		}); },
-		@"Pen": ^{ return Draw(CGSizeMake(17, 15), ^(CGContextRef ctx) {
-			[[UIColor blackColor] set];
-			UIRectFrame(CGRectMake(1, 3, 11, 11));
-			CGContextTranslateCTM(ctx, 11, 6);
-			CGContextRotateCTM(ctx, M_PI / 4);
-			UIRectFill(CGRectMake(-1.5, -6, 3, 9));
-			UIBezierPath *tip = [UIBezierPath bezierPath];
-			[tip moveToPoint:CGPointMake(-1.5, 3.5)];
-			[tip addLineToPoint:CGPointMake(1.5, 3.5)];
-			[tip addLineToPoint:CGPointMake(0, 6)];
-			[tip closePath];
-			[tip fill];
 		}); },
 	};
 	UIImage *(^make)(void) = makers[name];

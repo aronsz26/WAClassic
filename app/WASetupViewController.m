@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import <QuartzCore/QuartzCore.h>
 #import "WASetupViewController.h"
@@ -710,7 +710,7 @@ static UIFont *HowFont(void) {
 - (void)fillScroll {
 	NSArray *points = @[
 		@[WAL(@"About WA Classic"), WAL(@"WA Classic is unofficial. It isn't made by or connected to WhatsApp or Meta."),
-			WAL(@"WA Classic by aronsz26. Free software under the GNU GPLv3, source code: github.com/aronsz26/WAClassic")],
+			WAL(@"WA Classic by aronsz26. © 2026 aronsz26, all rights reserved. Source code to read: github.com/aronsz26/WAClassic")],
 		@[WAL(@"Your bridge"), WAL(@"WA Classic runs through your own bridge, a small program on your computer. It is linked to WhatsApp like WhatsApp Web. There is no WA Classic server: your messages go from WhatsApp to your bridge and then to this iPhone."),
 			WAL(@"The bridge stores your messages unencrypted, so only run it on a computer you trust.")],
 		@[WAL(@"Staying connected"), WAL(@"Keep the bridge running. While it's off or asleep, nothing arrives."),

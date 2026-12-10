@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import <QuartzCore/QuartzCore.h>
 #import "WAChatListViewController.h"
@@ -172,53 +172,118 @@
 
 @end
 
-@interface WAChatListViewController ()
-- (NSDictionary *)chatAtIndexPath:(NSIndexPath *)indexPath;
-- (instancetype)initArchivedOnly;
-- (void)updateTableHeader;
-- (UIView *)archivedRowWithWidth:(CGFloat)width;
-- (void)openArchivedChats;
-- (NSInteger)archivedCount;
-@end
-
-@interface WAArchivedGlyphView : UIView
-@end
-
-@implementation WAArchivedGlyphView
-- (void)drawRect:(CGRect)rect {
-	CGContextRef ctx = UIGraphicsGetCurrentContext();
-	CGContextSetStrokeColorWithColor(ctx, WAColor(0x7F7F7F).CGColor);
-	CGContextSetLineWidth(ctx, 1.3);
-	CGContextSetLineCap(ctx, kCGLineCapRound);
-	CGContextMoveToPoint(ctx, 3, 8);
-	CGContextAddLineToPoint(ctx, 3, 17);
-	CGContextAddLineToPoint(ctx, 17, 17);
-	CGContextAddLineToPoint(ctx, 17, 8);
-	CGContextMoveToPoint(ctx, 2, 7);
-	CGContextAddLineToPoint(ctx, 18, 7);
-	CGContextMoveToPoint(ctx, 10, 1);
-	CGContextAddLineToPoint(ctx, 10, 12);
-	CGContextMoveToPoint(ctx, 7, 9);
-	CGContextAddLineToPoint(ctx, 10, 12);
-	CGContextAddLineToPoint(ctx, 13, 9);
-	CGContextStrokePath(ctx);
+// box with an arrow into it, drawn once
+static UIImage *WAArchiveIcon(void) {
+	static UIImage *icon;
+	if (icon) return icon;
+	CGSize size = CGSizeMake(20, 18);
+	UIGraphicsBeginImageContextWithOptions(size, NO, 0);
+	UIBezierPath *p = [UIBezierPath bezierPath];
+	[p moveToPoint:CGPointMake(2.5, 7.5)];
+	[p addLineToPoint:CGPointMake(17.5, 7.5)];
+	[p addLineToPoint:CGPointMake(17.5, 16.5)];
+	[p addLineToPoint:CGPointMake(2.5, 16.5)];
+	[p closePath];
+	[p moveToPoint:CGPointMake(10, 1.5)];
+	[p addLineToPoint:CGPointMake(10, 12)];
+	[p moveToPoint:CGPointMake(6.5, 8.5)];
+	[p addLineToPoint:CGPointMake(10, 12)];
+	[p addLineToPoint:CGPointMake(13.5, 8.5)];
+	p.lineWidth = 1.4;
+	p.lineCapStyle = kCGLineCapRound;
+	p.lineJoinStyle = kCGLineJoinRound;
+	[WAColor(0x808080) setStroke];
+	[p stroke];
+	icon = UIGraphicsGetImageFromCurrentImageContext();
+	UIGraphicsEndImageContext();
+	return icon;
 }
+
+// the "Archived" line above the chats
+@interface WAArchiveRow : UIControl
+@property (nonatomic, readonly) UILabel *countLabel;
+@end
+
+@implementation WAArchiveRow {
+	UIImageView *_icon;
+	UILabel *_title;
+	UIView *_line;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+	if ((self = [super initWithFrame:frame])) {
+		self.backgroundColor = [UIColor whiteColor];
+		_icon = [[UIImageView alloc] initWithImage:WAArchiveIcon()];
+		_title = [[UILabel alloc] init];
+		_title.text = WAL(@"Archived");
+		_title.font = [UIFont systemFontOfSize:16];
+		_title.textColor = WAColor(0x37588C);
+		_countLabel = [[UILabel alloc] init];
+		_countLabel.font = [UIFont systemFontOfSize:14];
+		_countLabel.textColor = WAColor(0x808080);
+		_countLabel.textAlignment = NSTextAlignmentRight;
+		_line = [[UIView alloc] init];
+		_line.backgroundColor = WAColor(0xE0E0E0);
+		for (UILabel *l in @[_title, _countLabel]) l.backgroundColor = [UIColor clearColor];
+		for (UIView *v in @[_icon, _title, _countLabel, _line]) {
+			v.userInteractionEnabled = NO;
+			[self addSubview:v];
+		}
+	}
+	return self;
+}
+
+- (void)layoutSubviews {
+	[super layoutSubviews];
+	CGSize s = self.bounds.size;
+	_icon.center = CGPointMake(28, roundf(s.height / 2));
+	_title.frame = CGRectMake(58, 0, s.width - 120, s.height);
+	_countLabel.frame = CGRectMake(s.width - 60, 0, 44, s.height);
+	_line.frame = CGRectMake(0, s.height - 1, s.width, 1);
+}
+
+- (void)setHighlighted:(BOOL)highlighted {
+	[super setHighlighted:highlighted];
+	self.backgroundColor = highlighted ? WAColor(0xD9D9D9) : [UIColor whiteColor];
+}
+
+@end
+
+@interface WAChatListViewController ()
+- (void)updateTableHeader;
 @end
 
 @implementation WAChatListViewController {
 	NSArray *_chats;
+	NSArray *_rows; // what this list shows: the archived chats or all the others
+	NSUInteger _archivedTotal;
 	NSError *_loadError;
 	WANoNetworkView *_noNetwork;
 	BOOL _loading;
-	BOOL _archivedOnly;
-	BOOL _showArchivedShortcut;
+	BOOL _archiveList;
+	BOOL _archiveRowVisible;
 	UIBarButtonItem *_penItem, *_deleteAllItem;
 	NSDictionary *_deleting; // nil = all
 }
 
-- (instancetype)initArchivedOnly {
-	if ((self = [self initWithStyle:UITableViewStylePlain])) _archivedOnly = YES;
-	return self;
++ (instancetype)archiveList {
+	WAChatListViewController *list = [[self alloc] initWithStyle:UITableViewStylePlain];
+	list->_archiveList = YES;
+	return list;
+}
+
+- (void)setChats:(NSArray *)chats {
+	_chats = chats;
+	NSMutableArray *rows = [NSMutableArray array];
+	NSUInteger archived = 0;
+	for (NSDictionary *c in chats) {
+		BOOL a = [c[@"archived"] boolValue];
+		if (a) archived++;
+		if (a == _archiveList) [rows addObject:c];
+	}
+	_rows = rows;
+	_archivedTotal = archived;
+	if (!archived) _archiveRowVisible = NO;
 }
 
 - (instancetype)initWithStyle:(UITableViewStyle)style {
@@ -233,19 +298,17 @@
 	[super viewDidLoad];
 	self.tableView.rowHeight = 64;
 	if ([self.tableView respondsToSelector:@selector(setAlwaysBounceVertical:)]) self.tableView.alwaysBounceVertical = YES;
-	if (_archivedOnly) {
+	if (_archiveList) {
 		self.title = WAL(@"Archived");
 	} else {
 		self.navigationItem.leftBarButtonItem = self.editButtonItem;
 		self.editButtonItem.title = WAL(@"Edit");
 	}
-	UIImage *pen = [self whiteGlyph:WAImg(@"Pen")];
-	_penItem = pen
-		? [[UIBarButtonItem alloc] initWithImage:pen style:UIBarButtonItemStyleBordered target:self action:@selector(compose)]
-		: [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCompose target:self action:@selector(compose)];
+	// 2.10 used the system compose button too
+	_penItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCompose target:self action:@selector(compose)];
 	_deleteAllItem = [[UIBarButtonItem alloc] initWithTitle:WAL(@"Delete All") style:UIBarButtonItemStyleBordered
 		target:self action:@selector(deleteAllTapped)];
-	if (!_archivedOnly) {
+	if (!_archiveList) {
 		self.navigationItem.rightBarButtonItem = _penItem;
 		[self updateTableHeader];
 	}
@@ -306,16 +369,24 @@
 	line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[bar addSubview:line];
 	NSArray *titles = @[WAL(@"Broadcast Message"), WAL(@"New Group")];
-	CGRect frames[] = {CGRectMake(7, 7, 177, 30), CGRectMake(192, 7, 121, 30)};
+	CGRect frames[] = {CGRectMake(7, 6, 177, 32), CGRectMake(192, 6, 121, 32)};
+	UIImage *normal = [self buttonBackground:NO], *pressed = [self buttonBackground:YES];
 	for (NSUInteger i = 0; i < titles.count; i++) {
-		UIButton *b = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+		UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
 		b.frame = frames[i];
+		[b setBackgroundImage:normal forState:UIControlStateNormal];
+		[b setBackgroundImage:pressed forState:UIControlStateHighlighted];
+		[b setTitleColor:[UIColor whiteColor] forState:UIControlStateHighlighted];
+		b.titleEdgeInsets = UIEdgeInsetsMake(0, 0, 1, 0);
 		// smaller font when the translation is long ("Nouveau groupe")
 		CGFloat size = 15;
 		while (size > 11 && [titles[i] sizeWithFont:[UIFont boldSystemFontOfSize:size]].width > b.frame.size.width - 14) size -= 0.5f;
 		b.titleLabel.font = [UIFont boldSystemFontOfSize:size];
 		[b setTitle:titles[i] forState:UIControlStateNormal];
 		[b setTitleColor:WAColor(0x37588C) forState:UIControlStateNormal];
+		[b setTitleShadowColor:[UIColor whiteColor] forState:UIControlStateNormal];
+		[b setTitleShadowColor:[UIColor clearColor] forState:UIControlStateHighlighted];
+		b.titleLabel.shadowOffset = CGSizeMake(0, 1);
 		[b addTarget:self action:i == 1 ? @selector(newGroup) : @selector(broadcast) forControlEvents:UIControlEventTouchUpInside];
 		[bar addSubview:b];
 	}
@@ -327,22 +398,30 @@
 	[self presentViewController:nav animated:YES completion:nil];
 }
 
-// white pen with shadow
-- (UIImage *)whiteGlyph:(UIImage *)img {
-	if (!img) return nil;
-	CGSize s = img.size;
-	UIGraphicsBeginImageContextWithOptions(CGSizeMake(s.width, s.height + 1), NO, img.scale);
+// old rounded rect button with a real gradient like 2.10, white line under it. blue when pressed like ios 6
+- (UIImage *)buttonBackground:(BOOL)pressed {
+	CGSize size = CGSizeMake(21, 32);
+	UIGraphicsBeginImageContextWithOptions(size, NO, 0);
 	CGContextRef ctx = UIGraphicsGetCurrentContext();
-	CGContextSetShadowWithColor(ctx, CGSizeMake(0, -1), 0, [UIColor colorWithWhite:0 alpha:0.5].CGColor);
-	CGContextBeginTransparencyLayer(ctx, NULL);
-	[img drawInRect:CGRectMake(0, 0, s.width, s.height)];
-	CGContextSetBlendMode(ctx, kCGBlendModeSourceIn);
-	[[UIColor whiteColor] setFill];
-	CGContextFillRect(ctx, CGRectMake(0, 0, s.width, s.height + 1));
-	CGContextEndTransparencyLayer(ctx);
-	UIImage *out = UIGraphicsGetImageFromCurrentImageContext();
+	[[UIColor colorWithWhite:1 alpha:0.75] setFill];
+	[[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 1, 21, 31) cornerRadius:8] fill];
+	UIBezierPath *body = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0.5, 0.5, 20, 30) cornerRadius:7.5];
+	CGContextSaveGState(ctx);
+	[body addClip];
+	CGFloat light[] = {1, 1, 1, 1, 0.97, 0.975, 0.99, 1, 0.88, 0.9, 0.935, 1};
+	CGFloat blue[] = {0.3, 0.56, 0.96, 1, 0.16, 0.45, 0.91, 1, 0.07, 0.34, 0.82, 1};
+	CGFloat stops[] = {0, 0.5, 1};
+	CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+	CGGradientRef gradient = CGGradientCreateWithColorComponents(space, pressed ? blue : light, stops, 3);
+	CGContextDrawLinearGradient(ctx, gradient, CGPointMake(0, 0.5), CGPointMake(0, 30.5), 0);
+	CGGradientRelease(gradient);
+	CGColorSpaceRelease(space);
+	CGContextRestoreGState(ctx);
+	[WAColor(pressed ? 0x2A4F8F : 0x9EA6B3) setStroke];
+	[body stroke];
+	UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
 	UIGraphicsEndImageContext();
-	return out;
+	return [img stretchableImageWithLeftCapWidth:10 topCapHeight:0];
 }
 
 // new message picker
@@ -363,7 +442,7 @@
 
 // edit mode
 - (void)setEditing:(BOOL)editing animated:(BOOL)animated {
-	if (_archivedOnly) return;
+	if (_archiveList) return; // no edit mode in the archive
 	[super setEditing:editing animated:animated];
 	self.editButtonItem.title = editing ? WAL(@"Done") : WAL(@"Edit");
 	[self.navigationItem setRightBarButtonItem:editing ? _deleteAllItem : _penItem animated:animated];
@@ -375,8 +454,8 @@
 
 - (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)indexPath {
 	if (style != UITableViewCellEditingStyleDelete) return;
-	_deleting = [self chatAtIndexPath:indexPath];
-	if (!_deleting) return;
+	if ((NSUInteger)indexPath.row >= _rows.count) return;
+	_deleting = _rows[indexPath.row];
 	[self askHowToDelete:[NSString stringWithFormat:WAL(@"Delete All Chat History with “%@”"), _deleting[@"name"]]];
 }
 
@@ -409,12 +488,12 @@
 	if (chat) {
 		NSUInteger row = [_chats indexOfObject:chat];
 		[left removeObject:chat];
-		_chats = left;
+		[self setChats:left];
 		if (row != NSNotFound) {
 			[self.tableView reloadData];
 		}
 	} else {
-		_chats = @[];
+		[self setChats:@[]];
 		[self.tableView reloadData];
 		[self setEditing:NO animated:YES];
 	}
@@ -459,10 +538,9 @@
 			[self updateEmptyState];
 			return;
 		}
-		self.navigationItem.title = self->_archivedOnly ? WAL(@"Archived") : WAL(@"Chats");
-		self->_chats = json[@"chats"];
-		if (![self archivedCount]) self->_showArchivedShortcut = NO;
-		if (!self->_archivedOnly) [self updateTableHeader];
+		self.navigationItem.title = self->_archiveList ? WAL(@"Archived") : WAL(@"Chats");
+		[self setChats:json[@"chats"]];
+		if (!self->_archiveList) [self updateTableHeader];
 		[self updateEmptyState];
 		[self.tableView reloadData];
 		[self updateBadge];
@@ -496,102 +574,52 @@
 #pragma mark - Table
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-	NSInteger count = 0;
-	for (NSDictionary *chat in _chats) if ([chat[@"archived"] boolValue] == _archivedOnly) count++;
-	return count;
+	return _rows.count;
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
 	return 1;
 }
 
-- (NSInteger)archivedCount {
-	NSInteger count = 0;
-	for (NSDictionary *chat in _chats) if ([chat[@"archived"] boolValue]) count++;
-	return count;
-}
-
-// table header = broadcast/group bar, plus the archived row once pulled. scrolls with the chats, a section header would stick
+// the header scrolls with the list (a section header would stay pinned on top):
+// broadcast/new group bar, and under it the archive line once it was pulled down
 - (void)updateTableHeader {
 	CGFloat w = self.tableView.bounds.size.width ?: 320;
-	BOOL archived = _showArchivedShortcut && [self archivedCount];
-	UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, archived ? 88 : 44)];
+	BOOL withArchive = _archiveRowVisible && _archivedTotal > 0;
+	UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, withArchive ? 88 : 44)];
 	UIView *bar = [self headerBar];
 	bar.frame = CGRectMake(0, 0, w, 44);
 	bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[header addSubview:bar];
-	if (archived) {
-		UIView *row = [self archivedRowWithWidth:w];
-		row.frame = CGRectMake(0, 44, w, 44);
+	if (withArchive) {
+		WAArchiveRow *row = [[WAArchiveRow alloc] initWithFrame:CGRectMake(0, 44, w, 44)];
+		row.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+		row.countLabel.text = [NSString stringWithFormat:@"%lu", (unsigned long)_archivedTotal];
+		[row addTarget:self action:@selector(showArchive) forControlEvents:UIControlEventTouchUpInside];
 		[header addSubview:row];
 	}
 	self.tableView.tableHeaderView = header;
 }
 
-- (UIView *)archivedRowWithWidth:(CGFloat)width {
-	UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 44)];
-	row.backgroundColor = [UIColor whiteColor];
-	row.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-	UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
-	button.frame = row.bounds;
-	button.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-	button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-	[button addTarget:self action:@selector(openArchivedChats) forControlEvents:UIControlEventTouchUpInside];
-	WAArchivedGlyphView *glyph = [[WAArchivedGlyphView alloc] initWithFrame:CGRectMake(18, 13, 20, 18)];
-	glyph.backgroundColor = [UIColor clearColor];
-	[button addSubview:glyph];
-	UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(58, 0, 190, 44)];
-	title.text = WAL(@"Archived");
-	title.font = [UIFont systemFontOfSize:16];
-	title.textColor = WAColor(0x37588C);
-	title.backgroundColor = [UIColor clearColor];
-	[button addSubview:title];
-	UILabel *count = [[UILabel alloc] initWithFrame:CGRectMake(width - 48, 0, 30, 44)];
-	count.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
-	count.text = [NSString stringWithFormat:@"%ld", (long)[self archivedCount]];
-	count.textAlignment = NSTextAlignmentRight;
-	count.font = [UIFont systemFontOfSize:14];
-	count.textColor = WAColor(0x7F7F7F);
-	count.backgroundColor = [UIColor clearColor];
-	[button addSubview:count];
-	UIView *line = [[UIView alloc] initWithFrame:CGRectMake(0, 43, width, 1)];
-	line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-	line.backgroundColor = WAColor(0xE5E5E5);
-	[button addSubview:line];
-	[row addSubview:button];
-	return row;
+- (void)showArchive {
+	[self.navigationController pushViewController:[WAChatListViewController archiveList] animated:YES];
 }
 
-- (NSDictionary *)chatAtIndexPath:(NSIndexPath *)indexPath {
-	NSInteger row = 0;
-	for (NSDictionary *chat in _chats) {
-		if ([chat[@"archived"] boolValue] != _archivedOnly) continue;
-		if (row++ == indexPath.row) return chat;
-	}
-	return nil;
-}
-
-- (void)openArchivedChats {
-	WAChatListViewController *archived = [[WAChatListViewController alloc] initArchivedOnly];
-	[self.navigationController pushViewController:archived animated:YES];
-}
-
+// a short pull shows the archive line, earlier than the refresh control fires
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
-	if (_archivedOnly || _showArchivedShortcut || ![self archivedCount]) return;
-	// Reveal the shortcut with a light pull, before the refresh control's trigger distance.
-	if (scrollView.contentOffset.y < -44) {
-		_showArchivedShortcut = YES;
-		[self.tableView beginUpdates];
-		[self updateTableHeader];
-		[self.tableView endUpdates];
-	}
+	if (_archiveList || _archiveRowVisible || !_archivedTotal) return;
+	if (scrollView.contentOffset.y >= -44) return;
+	_archiveRowVisible = YES;
+	[self.tableView beginUpdates];
+	[self updateTableHeader];
+	[self.tableView endUpdates];
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
 	WAChatCell *cell = [tableView dequeueReusableCellWithIdentifier:@"chat"];
 	if (!cell) cell = [[WAChatCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"chat"];
-	NSDictionary *chat = [self chatAtIndexPath:indexPath];
-	if (!chat) return cell;
+	if ((NSUInteger)indexPath.row >= _rows.count) return cell;
+	NSDictionary *chat = _rows[indexPath.row];
 	BOOL group = [chat[@"group"] boolValue];
 	NSString *jid = chat[@"jid"];
 	cell.jid = jid;
@@ -602,7 +630,7 @@
 	NSString *kind = chat[@"lastKind"];
 	BOOL fromMe = [chat[@"lastFromMe"] boolValue];
 	NSString *text = chat[@"lastText"];
-	if ([kind hasPrefix:@"view-once-"]) {
+	if (WAIsViewOnce(kind)) {
 		text = WAKindLabel(kind);
 	} else if ([kind isEqualToString:@"call"]) {
 		text = WACallText(@{@"text": text ?: @"", @"fromMe": @(fromMe), @"secs": chat[@"lastSecs"] ?: @0});
@@ -640,8 +668,8 @@
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-	NSDictionary *chat = [self chatAtIndexPath:indexPath];
-	if (!chat) return;
+	if ((NSUInteger)indexPath.row >= _rows.count) return;
+	NSDictionary *chat = _rows[indexPath.row];
 	WAChatViewController *vc = [[WAChatViewController alloc] initWithChat:chat];
 	[self.navigationController pushViewController:vc animated:YES];
 	[tableView deselectRowAtIndexPath:indexPath animated:YES];

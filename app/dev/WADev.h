@@ -1,5 +1,6 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
+#import "../WADirs.h"
 #import <UIKit/UIKit.h>
 
 // dev builds only (DEV=1 tools/build-app.sh), the normal package has none of this
@@ -29,4 +30,4 @@ void WADevManualPress(UIViewController *page, NSString *what);
 UIViewController *WADevLogPage(void);
 void WADevDumpStats(void);
 
-#define WADevFolder @"/var/mobile/Library/WA4S"
+#define WADevFolder WA_DATA_DIR

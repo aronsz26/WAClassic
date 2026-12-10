@@ -10,7 +10,8 @@
   <a href="http://cydia.waclassic.com"><img src="https://img.shields.io/badge/Cydia-cydia.waclassic.com-8A5A2B" alt="Cydia source"></a>
   <a href="https://waclassic.com/devices"><img src="https://img.shields.io/badge/iOS-4_|_5_|_6-555555?logo=apple&logoColor=white" alt="iOS 4, 5, 6"></a>
   <a href="https://guide.waclassic.com/installing-the-bridge"><img src="https://img.shields.io/badge/bridge-Docker-2496ED?logo=docker&logoColor=white" alt="Bridge: Docker"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License GPL-3.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/app-source_available-555555" alt="App: source available"></a>
+  <a href="bridge/LICENSE"><img src="https://img.shields.io/badge/bridge-GPL--3.0-blue" alt="Bridge: GPL-3.0"></a>
 </p>
 
 An unofficial WhatsApp client for jailbroken iPhones and iPod touches with iOS 4, 5 and 6, in the look of WhatsApp 2.10.
@@ -63,13 +64,16 @@ go build -o build/wa4s-bridge .
 ```
 or as an image: `docker build -t wa-classic-bridge bridge`. `-demo` starts it with made-up chats, for screenshots.
 
-The app: `tools/build-app.sh` (armv7, iOS 9.3 SDK, needs `ldid`), `IOS4=1 tools/build-app.sh` for iOS 4 and 5.
+The app: `tools/build-app.sh` (armv7, iOS 9.3 SDK, needs `ldid`), `IOS4=1 tools/build-app.sh` for iOS 4 and 5. The app code is here to read; building and sharing your own version needs permission, see [LICENSE](LICENSE).
 
 The websites (waclassic.com, guide.waclassic.com and the Cydia source cydia.waclassic.com) are kept in their own repository.
 
 ## License
 
-Copyright (C) 2026 aronsz26. GPL-3.0, see [LICENSE](LICENSE), with two additional terms under section 7 in [NOTICE](NOTICE): forks keep the line "WA Classic by aronsz26" and the link to this repository in the source and in the app, and mark themselves as modified.
+Copyright (c) 2026 aronsz26. WA Classic has two parts with two licenses, see [NOTICE](NOTICE):
+
+- **The app** (`app/` and the rest): source available, all rights reserved ([LICENSE](LICENSE)). You can read the code to see what it does, but not copy it, change it or publish your own version without permission. Versions up to 1.0.5 were GPL-3.0 and stay that way.
+- **The bridge** (`bridge/`, `deploy/`, `docker-compose.yml`): GPL-3.0 ([bridge/LICENSE](bridge/LICENSE)) with additional terms under section 7 in [NOTICE](NOTICE): keep the copyright and link, mark modified versions as modified, and don't use the WA Classic name or icon for them.
 
 Built on [whatsmeow](https://github.com/tulir/whatsmeow), [hypermeow](https://github.com/polymorfa/hypermeow), [meowcaller](https://github.com/purpshell/meowcaller), [libsignal-protocol-go](https://github.com/polymorfa/libsignal-protocol-go), [go-qrcode](https://github.com/skip2/go-qrcode) and [FFmpeg](https://ffmpeg.org).
 

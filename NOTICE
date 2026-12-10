@@ -1,22 +1,50 @@
 WA Classic
-Copyright (C) 2026 aronsz26 <https://github.com/aronsz26>
+Copyright (c) 2026 aronsz26 <https://github.com/aronsz26>
 https://github.com/aronsz26/WAClassic
 
-This program is free software: you can redistribute it and/or modify it
-under the terms of the GNU General Public License version 3, as published
-by the Free Software Foundation, with the additional terms below.
-See LICENSE for the full license text.
+WA Classic has two parts with two different licenses.
 
-Additional terms (section 7 of the GNU GPLv3)
+The app (app/, tools/, docs/ and everything else not listed below)
+------------------------------------------------------------------
+Source available, all rights reserved. You can read the code, but you
+may not copy, change or redistribute it without written permission.
+See LICENSE.
 
-1. Attribution (section 7(b)): if you convey this program or a work based
-   on it, keep the copyright notice above and the attribution
-   "WA Classic by aronsz26" with a link to
-   https://github.com/aronsz26/WAClassic, both in the source and in the
-   app's interface, where the original shows them (the "About WA Classic"
-   point in the setup, the About text in Settings and the footer of the
-   WA Classic Bridge settings).
+WA Classic up to version 1.0.5 was released under the GNU GPL v3. Copies
+of those versions keep the rights the GPL gave them; from 1.0.6 on, the
+app is under LICENSE.
 
-2. Modified versions (section 7(c)): mark modified versions as modified,
-   for example "based on WA Classic by aronsz26", and don't present them
-   as the official WA Classic.
+The WA Classic Bridge (bridge/, deploy/, docker-compose.yml)
+------------------------------------------------------------
+Free software under the GNU General Public License version 3, as
+published by the Free Software Foundation, with the additional terms
+below. The full license text is in bridge/LICENSE. The bridge uses
+libraries under the GPL v3 (libsignal-protocol-go), the Mozilla Public
+License 2.0 (hypermeow, go.mau.fi/util) and the MIT license (meowcaller,
+go-qrcode and others); each keeps its own license.
+
+Additional terms (section 7 of the GNU GPL v3)
+
+1. Attribution (section 7(b)): if you convey the bridge or a work based
+   on it, keep the copyright notice above with the link to
+   https://github.com/aronsz26/WAClassic in the source, and the line
+   "Copyright (c) 2026 aronsz26" in the footer of the bridge settings
+   page.
+
+2. Modified versions (section 7(c)): mark modified versions clearly as
+   modified, for example "based on the WA Classic Bridge by aronsz26",
+   and don't present them as the official WA Classic Bridge.
+
+3. Names and icon (section 7(e)): this license gives no right to use the
+   name "WA Classic", the WA Classic icon or the author's name for a
+   modified version or another product, beyond the attribution in
+   term 1.
+
+4. No responsibility for other versions (section 7(a) and (f)): the
+   author makes no promises about and takes no responsibility for
+   modified versions or for projects that use the bridge. Whoever
+   conveys a modified version is responsible for it and holds the author
+   harmless from claims that come from their changes or their promises.
+
+WA Classic is not affiliated with, endorsed by or connected to WhatsApp,
+Meta or Apple. Their names and trademarks belong to their owners.

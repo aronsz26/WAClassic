@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see bridge/LICENSE and NOTICE.
 
 package main
 
@@ -36,7 +36,7 @@ type assetLook struct {
 }
 
 var (
-	classicLook = assetLook{name: "classic", version: "2.10.2", rev: 1, dir: "assets", minFiles: 100, wanted: wantedAsset,
+	classicLook = assetLook{name: "classic", version: "2.10.2", rev: 2, dir: "assets", minFiles: 100, wanted: wantedAsset,
 		url: "https://archive.org/download/whats-app-2.16.2/WhatsApp%202.10.2.ipa", md5: "9d0664cbd61988aa2039d23ebf41a36a"}
 	// archive.org only has 2.18.81 with Watusi, whatsapp's files are untouched (2.18.90 needs iOS 8)
 	flatLook = assetLook{name: "flat", version: "2.18.81", rev: 2, dir: "assets-flat", minFiles: 4, wanted: wantedFlatAsset,
@@ -58,7 +58,7 @@ func init() {
 		TT-LeftBottom TT-CenterBottom TT-ArrowBottom TT-RightBottom TT-Close BrdtChatListIcon BroadcastStatusIcon
 		BrdtRebroadcast BroadcastBubbleOut BrdtCheck BrdtDoubleCheck BrdtAttachPanel BrdtAttachCamera
 		BrdtAttachCameraPressed BrdtAttachGallery BrdtAttachGalleryPressed BrdtAttachedOverlay BrdtAttachmentRemove
-		Default Default-568h`) {
+		FileButtonNormal FileButtonPressed BucketBody BucketLid Default Default-568h`) {
 		assetNames[n] = true
 	}
 	assetNames["My status"] = true
@@ -345,7 +345,7 @@ func (l *AssetLooks) pick(r *http.Request) *Assets {
 	return l.classic
 }
 
-// only classic for now, flat comes back with the ios 7 version
+// the page's button: classic only
 func (l *AssetLooks) fetch() {
 	l.classic.fetch()
 }
@@ -366,6 +366,12 @@ func (l *AssetLooks) apiFetch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	l.fetch()
+	// ios 7 to 10 also need 2.18, and 2.10's sounds
+	if r.FormValue("look") == "flat" {
+		l.flat.fetch()
+		writeJSON(w, l.flat.status())
+		return
+	}
 	writeJSON(w, l.classic.status())
 }
 func (l *AssetLooks) apiFile(w http.ResponseWriter, r *http.Request) { l.pick(r).apiFile(w, r) }

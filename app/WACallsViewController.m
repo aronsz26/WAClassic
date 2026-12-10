@@ -1,13 +1,14 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import <QuartzCore/QuartzCore.h>
 #import "WACallsViewController.h"
-#import "../WACall.h"
-#import "../WAClient.h"
-#import "../WAAssets.h"
-#import "../WAInfoViewController.h"
-#import "../WAPersonPicker.h"
-#import "../WAUtil.h"
+#import "WACall.h"
+#import "WAClient.h"
+#import "WAAssets.h"
+#import "WAInfoViewController.h"
+#import "WAPersonPicker.h"
+#import "WAUtil.h"
+#import "WALocalize.h"
 
 static NSString *const kHiddenKey = @"callsHidden", *const kClearedKey = @"callsClearedTS", *const kSeenKey = @"callsSeenTS";
 
@@ -70,12 +71,12 @@ static UIImage *DirectionGlyph(BOOL mine, BOOL missed) {
 
 static NSString *OutcomeTitle(NSDictionary *call) {
 	NSString *outcome = call[@"text"];
-	if ([outcome isEqualToString:@"missed"]) return @"Missed";
-	if ([outcome isEqualToString:@"declined"]) return @"Declined";
-	if ([outcome isEqualToString:@"elsewhere"]) return @"On another device";
-	if ([outcome isEqualToString:@"cancelled"]) return @"Cancelled";
-	if ([outcome isEqualToString:@"unanswered"]) return @"No answer";
-	return [call[@"fromMe"] boolValue] ? @"Outgoing" : @"Incoming";
+	if ([outcome isEqualToString:@"missed"]) return WAL(@"Missed");
+	if ([outcome isEqualToString:@"declined"]) return WAL(@"Declined");
+	if ([outcome isEqualToString:@"elsewhere"]) return WAL(@"On another device");
+	if ([outcome isEqualToString:@"cancelled"]) return WAL(@"Cancelled");
+	if ([outcome isEqualToString:@"unanswered"]) return WAL(@"No answer");
+	return [call[@"fromMe"] boolValue] ? WAL(@"Outgoing") : WAL(@"Incoming");
 }
 
 #pragma mark - Cell
@@ -145,8 +146,8 @@ static NSString *OutcomeTitle(NSDictionary *call) {
 
 - (instancetype)init {
 	if ((self = [super initWithStyle:UITableViewStylePlain])) {
-		self.title = @"Calls";
-		self.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Calls" image:TabGlyph() tag:1];
+		self.title = WAL(@"Calls");
+		self.tabBarItem = [[UITabBarItem alloc] initWithTitle:WAL(@"Calls") image:TabGlyph() tag:1];
 		NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
 		[nc addObserver:self selector:@selector(updatesArrived:) name:WAClientUpdatesNotification object:nil];
 		[nc addObserver:self selector:@selector(reload) name:WAClientServerChangedNotification object:nil];
@@ -163,7 +164,7 @@ static NSString *OutcomeTitle(NSDictionary *call) {
 	[super viewDidLoad];
 	self.tableView.rowHeight = 64;
 	self.tableView.allowsSelectionDuringEditing = NO;
-	_filter = [[UISegmentedControl alloc] initWithItems:@[@"All", @"Missed"]];
+	_filter = [[UISegmentedControl alloc] initWithItems:@[WAL(@"All"), WAL(@"Missed")]];
 	_filter.segmentedControlStyle = UISegmentedControlStyleBar;
 	_filter.selectedSegmentIndex = 0;
 	_filter.frame = CGRectMake(0, 0, 150, 30);
@@ -172,7 +173,7 @@ static NSString *OutcomeTitle(NSDictionary *call) {
 	self.navigationItem.leftBarButtonItem = self.editButtonItem;
 	_newItem = [[UIBarButtonItem alloc] initWithImage:NewCallGlyph() style:UIBarButtonItemStyleBordered
 		target:self action:@selector(newCall)];
-	_clearItem = [[UIBarButtonItem alloc] initWithTitle:@"Clear" style:UIBarButtonItemStyleBordered
+	_clearItem = [[UIBarButtonItem alloc] initWithTitle:WAL(@"Clear") style:UIBarButtonItemStyleBordered
 		target:self action:@selector(askClear)];
 	self.navigationItem.rightBarButtonItem = _newItem;
 	[self buildRows];
@@ -289,8 +290,8 @@ static NSString *OutcomeTitle(NSDictionary *call) {
 		}
 	}
 	BOOL missed = _filter.selectedSegmentIndex == 1;
-	[(UILabel *)[_empty viewWithTag:1] setText:missed ? @"No Missed Calls" : @"No Recent Calls"];
-	[(UILabel *)[_empty viewWithTag:2] setText:missed ? nil : @"Tap the phone at the top to call one of your contacts."];
+	[(UILabel *)[_empty viewWithTag:1] setText:missed ? WAL(@"No Missed Calls") : WAL(@"No Recent Calls")];
+	[(UILabel *)[_empty viewWithTag:2] setText:missed ? nil : WAL(@"Tap the phone at the top to call one of your contacts.")];
 	self.tableView.tableFooterView = _empty;
 }
 
@@ -331,7 +332,7 @@ static NSString *OutcomeTitle(NSDictionary *call) {
 
 - (void)newCall {
 	WAPersonPicker *picker = [[WAPersonPicker alloc] init];
-	picker.title = @"New Call";
+	picker.title = WAL(@"New Call");
 	picker.onPick = ^(NSDictionary *c) {
 		[[WACall shared] callJID:c[@"jid"] name:c[@"name"] video:NO];
 	};
@@ -345,8 +346,8 @@ static NSString *OutcomeTitle(NSDictionary *call) {
 }
 
 - (void)askClear {
-	UIActionSheet *sheet = [[UIActionSheet alloc] initWithTitle:nil delegate:self cancelButtonTitle:@"Cancel"
-		destructiveButtonTitle:@"Clear All Calls" otherButtonTitles:nil];
+	UIActionSheet *sheet = [[UIActionSheet alloc] initWithTitle:nil delegate:self cancelButtonTitle:WAL(@"Cancel")
+		destructiveButtonTitle:WAL(@"Clear All Calls") otherButtonTitles:nil];
 	[sheet showInView:self.tabBarController.view ?: self.view];
 }
 

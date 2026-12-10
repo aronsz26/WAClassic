@@ -1,11 +1,11 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import <QuartzCore/QuartzCore.h>
 #import "WADev.h"
 #import "../WAHello.h"
 #import "../WACall.h"
 #import "../WASetupViewController.h"
-#import "WACallsViewController.h"
+#import "../WACallsViewController.h"
 #import "../WAClient.h"
 #import "../WASettingsPages.h"
 #import "../WAStatusViewController.h"
@@ -59,7 +59,11 @@ static void PlaceCorner(void) {
 static void ShowCorner(void) {
 	if ([[NSUserDefaults standardUserDefaults] boolForKey:@"devNoCorner"]) return; // screenshots for the website
 	UILabel *label = [[UILabel alloc] init];
+#ifdef WA_ENTOR
+	label.text = @"internal entor";
+#else
 	label.text = [@"internal version " stringByAppendingString:WADevVersion()];
+#endif
 	label.font = [UIFont boldSystemFontOfSize:9];
 	label.textColor = [UIColor whiteColor];
 	label.backgroundColor = [UIColor clearColor];

@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import "WADiag.h"
 #import "WAClient.h"
@@ -50,6 +50,9 @@ static const NSInteger kConsentNow = 3;
 NSString *const WADiagWhat = @"Once a day: iPhone model, iOS and app version, bridge version and system, language, crash reports, error codes (also from your bridge), how late notifications arrive and how often the connection drops (in rough steps), upload sizes in steps, memory warnings, start time, whether known TLS or App Store tweaks are installed, how far setup got, which features get used and whether sending works (counts per day).";
 
 - (void)askIfNeeded {
+#ifdef WA_ENTOR
+	return; // internal test app: never asks, never sends
+#endif
 	if (_asking || ![WAClient shared].configured || [WACall shared].live) return;
 	// said yes before 1.0.5: the new counts need their own yes, asked once
 	if (self.extended && !self.usage && ![self.d boolForKey:@"diagAsked3"]) {
@@ -352,6 +355,9 @@ static NSArray *KnownTweaks(void) {
 }
 
 - (void)sendIfDue {
+#ifdef WA_ENTOR
+	return;
+#endif
 	if (!self.on || _sending) return;
 	NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
 	if (now - [self.d doubleForKey:@"diagSent"] < kEvery) return;
@@ -380,6 +386,9 @@ static NSArray *KnownTweaks(void) {
 }
 
 - (void)sendNow:(NSTimeInterval)now {
+#ifdef WA_ENTOR
+	return;
+#endif
 	if (!self.on || _sending) return;
 	NSTimeInterval newest = 0;
 	NSArray *crashes = [self newCrashes:&newest];

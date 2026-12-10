@@ -1,5 +1,6 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
+#import "WADirs.h"
 #import <UIKit/UIKit.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import "WAChatListViewController.h"
@@ -7,13 +8,14 @@
 #import "WASettingsViewController.h"
 #import "WASettingsPages.h"
 #import "WAContactsViewController.h"
-#import "WAStatusViewController.h"
+#import "WACallsViewController.h"
 #import "WAPrefs.h"
 #import "WAFavoritesViewController.h"
 #import "WATooltip.h"
 #import "WAClient.h"
 #import "WAAssets.h"
 #import "WABackground.h"
+#import "WAPush.h"
 #import "WABanner.h"
 #import "WAUtil.h"
 #import "WACall.h"
@@ -99,7 +101,7 @@ static UINavigationController *Nav(UIViewController *root) {
 #ifdef WA_DEV
 		Nav(WADevSecondTab()),
 #else
-		Nav([[WAStatusViewController alloc] init]),
+		Nav([[WACallsViewController alloc] init]),
 #endif
 		Nav([[WAContactsViewController alloc] init]),
 		Nav(self.chats),
@@ -324,8 +326,8 @@ static UINavigationController *Nav(UIViewController *root) {
 	NSString *openJID = tabs.selectedIndex == 3 && [open isKindOfClass:[WAChatViewController class]] ? open.jid : nil;
 	long long now = (long long)[[NSDate date] timeIntervalSince1970];
 	for (NSDictionary *m in note.userInfo[@"messages"]) {
-		if ([m[@"fromMe"] boolValue] || [m[@"chat"] isEqualToString:openJID]) continue;
-		if ([m[@"muted"] boolValue]) continue;
+		BOOL quiet = [m[@"muted"] boolValue] || [m[@"fromMe"] boolValue];
+		if (quiet || [m[@"chat"] isEqualToString:openJID]) continue;
 		if ([m[@"kind"] isEqualToString:@"call"]) continue;
 		if ([m[@"status"] intValue] >= 3 || [m[@"ts"] longLongValue] < now - 120) continue;
 		if ([self.shownBanners containsObject:m[@"seq"]]) continue;
@@ -349,6 +351,7 @@ static UINavigationController *Nav(UIViewController *root) {
 
 - (void)applicationDidBecomeActive:(UIApplication *)application {
 	[[WABackground shared] stop];
+	[[WAPush shared] update];
 	[[WAClient shared] setOnline:YES];
 	[[WACall shared] refresh];
 	[[WACall shared] tellCallScreen];
@@ -363,7 +366,7 @@ static UINavigationController *Nav(UIViewController *root) {
 
 // debug: jid in open-chat file opens that chat
 - (void)openRequestedChat {
-	NSString *path = @"/var/mobile/Library/WA4S/open-chat";
+	NSString *path = [WA_DATA_DIR stringByAppendingPathComponent:@"open-chat"];
 	NSString *jid = [[NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL]
 		stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 	if (!jid.length) return;

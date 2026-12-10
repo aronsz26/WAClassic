@@ -1,4 +1,4 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import <CommonCrypto/CommonDigest.h>
 #import <SystemConfiguration/SystemConfiguration.h>
@@ -145,6 +145,9 @@ NSString *WAEscape(NSString *s) {
 		_noAvatar = [NSMutableSet set];
 		NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
 		_homeURL = [([d stringForKey:@"homeURL"] ?: [d stringForKey:@"serverURL"]) copy]; // old single address
+#ifdef WA_ENTOR
+		if (!_homeURL.length) _homeURL = @"http://127.0.0.1:8099"; // entor runs on the iphone itself
+#endif
 		_awayURL = [[d stringForKey:@"awayURL"] copy];
 		_pin = [[d stringForKey:@"pin"] copy];
 		_token = [[d stringForKey:@"token"] copy];

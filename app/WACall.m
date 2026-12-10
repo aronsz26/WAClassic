@@ -1,11 +1,13 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
+#import "WADirs.h"
 #import "WAAssets.h"
 #import <AVFoundation/AVFoundation.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <libkern/OSAtomic.h>
 #import <notify.h>
 #import "WACall.h"
+#import "WAPush.h"
 #include <sys/resource.h>
 #import "WAClient.h"
 #import "WAPrefs.h"
@@ -270,7 +272,7 @@ static BOOL SameMedia(NSDictionary *a, NSDictionary *b) {
 // hand the call to the springboard tweak (callscreen.plist + avatar)
 - (void)tellCallScreen {
 	if (![WACall systemCallScreen]) return;
-	NSString *dir = @"/var/mobile/Library/WA4S";
+	NSString *dir = WA_DATA_DIR;
 	NSMutableDictionary *call = [NSMutableDictionary dictionary];
 	call[@"state"] = _info ? (self.state ?: @"none") : @"none";
 	// video runs in the app, springboard only rings
@@ -578,6 +580,9 @@ static void RingSoundFinished(SystemSoundID sound, void *ref) {
 		[app presentLocalNotificationNow:n];
 		_ringNote = n;
 		WALog(@"call notification shown");
+	} else if ([state isEqualToString:@"ended"] && ![info[@"id"] isEqualToString:_missedID] && [[WAPush shared] carriesNotifications]) {
+		_missedID = info[@"id"]; // classic push shows the missed call
+		[self cancelRingNote];
 	} else if ([state isEqualToString:@"ended"] && ![info[@"id"] isEqualToString:_missedID]) {
 		_missedID = info[@"id"];
 		// missed while asleep

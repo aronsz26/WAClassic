@@ -1,9 +1,11 @@
-// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. GPLv3 with attribution terms, see LICENSE and NOTICE.
+// WA Classic by aronsz26, https://github.com/aronsz26/WAClassic. Copyright (c) 2026 aronsz26, all rights reserved, see LICENSE.
 
 #import <QuartzCore/QuartzCore.h>
 #import <MobileCoreServices/MobileCoreServices.h>
 #import "WASettingsPages.h"
+#import "WAPush.h"
 #import "WASettingsViewController.h"
+#import "WAUpdate.h"
 #import "WAInfoViewController.h"
 #import "WAClient.h"
 #import "WAAssets.h"
@@ -167,7 +169,7 @@ typedef void (^WASetter)(BOOL on);
 				key:key] animated:YES];
 		} copy];
 	};
-	self.sections = @[
+	NSMutableArray *sections = [NSMutableArray arrayWithArray:@[
 		@{@"header": WAL(@"Message Notifications"), @"rows": @[
 			@{@"title": WAL(@"Alerts"), @"switch": WAPrefMessageAlerts},
 			@{@"title": WAL(@"Sound"), @"detail": WAL(WAPrefString(WAPrefMessageSound)) ?: @"", @"disclosure": @YES,
@@ -188,7 +190,17 @@ typedef void (^WASetter)(BOOL on);
 					WAPrefInAppSounds, WAPrefInAppVibrate, WAPrefInAppPreview]) WASetPref(k, nil);
 				[weak rebuild];
 			}}]},
-	];
+	]];
+	// classic push installed: show whether it carries our notifications right now
+	NSString *push = [[WAPush shared] stateText];
+	if (push) {
+		NSDate *last = [[WAPush shared] lastContact];
+		NSString *footer = WAL(@"Classic Push shows your notifications while WA Classic is closed, without its own connection in the background. That saves battery.");
+		if (last) footer = [footer stringByAppendingFormat:@"\n%@ %@", WAL(@"Last contact:"),
+			[NSDateFormatter localizedStringFromDate:last dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle]];
+		[sections insertObject:@{@"footer": footer, @"rows": @[@{@"title": @"Classic Push", @"detail": push}]} atIndex:sections.count - 1];
+	}
+	self.sections = sections;
 }
 
 @end
@@ -817,7 +829,12 @@ static NSString *OwnWallpaperPath(void) {
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
 	if (section != 3) return nil;
 	NSString *v = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
-	return [NSString stringWithFormat:WAL(@"WA Classic %@ by aronsz26 – an unofficial WhatsApp client for iOS 4 to 6, linked to your account through your own bridge. Not affiliated with WhatsApp or Meta."), v];
+	NSString *about = [NSString stringWithFormat:WAL(@"WA Classic %@ by aronsz26 – an unofficial WhatsApp client for iOS 4 to 6, linked to your account through your own bridge. Not affiliated with WhatsApp or Meta."), v];
+	about = [about stringByAppendingFormat:@"\n\n%@", WAL(@"WA Classic by aronsz26. © 2026 aronsz26, all rights reserved. Source code to read: github.com/aronsz26/WAClassic")];
+#ifdef WA_IOS4
+	about = [about stringByAppendingFormat:@"\n\n%@", WAL(WAEndingText)];
+#endif
+	return about;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
